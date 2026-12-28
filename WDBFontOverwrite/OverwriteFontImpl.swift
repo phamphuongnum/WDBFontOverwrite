@@ -14,10 +14,13 @@ func overwriteWithFont(name: String) async {
         withExtension: nil,
         subdirectory: "RepackedFonts"
     )!
-    
+    let modernTarget = "/System/Library/Fonts/Core/SFUI.ttf"
+    let legacyTarget = "/System/Library/Fonts/CoreUI/SFUI.ttf"
+    let targetPath = FileManager.default.fileExists(atPath: modernTarget)
+        ? modernTarget : legacyTarget
     await overwriteWithFont(
         fontURL: fontURL,
-        pathToTargetFont: "/System/Library/Fonts/CoreUI/SFUI.ttf"
+        pathToTargetFont: targetPath
     )
 }
 
@@ -31,101 +34,75 @@ func overwriteWithFont(
     )
 }
 
-/// Overwrite the system font with the given font using CVE-2022-46689.
-/// The font must be specially prepared so that it skips past the last byte in every 16KB page.
-/// See BrotliPadding.swift for an implementation that adds this padding to WOFF2 fonts.
+/// Overwrite the system font in the in-memory file cache using Terminus on
+/// iOS 27 (H13). The public WDB presets are WOFF2; their headers are adjusted
+/// to fill the existing target file, then Terminus makes the MAP_SHARED
+/// font mapping writable and the bytes are copied in userspace.
 func overwriteWithFontImpl(
     fontURL: URL,
     pathToTargetFont: String
 ) {
-    var fontData: Data = try! Data(contentsOf: fontURL)
-#if false
-    let documentDirectory = FileManager.default.urls(
-        for: .documentDirectory,
-        in: .userDomainMask
-    )[0].path
-    
-    let pathToTargetFont = documentDirectory + "/SFUI.ttf"
-    let pathToRealTargetFont = "/System/Library/Fonts/CoreUI/SFUI.ttf"
-    let origData = try! Data(contentsOf: URL(fileURLWithPath: pathToRealTargetFont))
-    try! origData.write(to: URL(fileURLWithPath: pathToTargetFont))
-#endif
-    
-    // open and map original font
+    guard let sourceData = try? Data(contentsOf: fontURL) else {
+        sendImportMessage(.failure("Unable to read the replacement font."))
+        return
+    }
+    var fontData = sourceData
+    guard !fontData.isEmpty else {
+        sendImportMessage(.failure("The replacement font is empty."))
+        return
+    }
+
+    // Check the target size before preparing a WOFF2 header for it.
     let fd = open(pathToTargetFont, O_RDONLY | O_CLOEXEC)
     if fd == -1 {
         sendImportMessage(.failure("Unable to open font."))
         return
     }
-    defer { close(fd) }
-    // check size of font
     let originalFontSize = lseek(fd, 0, SEEK_END)
+    close(fd)
+    guard originalFontSize > 0 else {
+        sendImportMessage(.failure("Unable to determine the target font size."))
+        return
+    }
     guard originalFontSize >= fontData.count else {
         sendImportMessage(.failure("Font too big."))
         return
     }
-    lseek(fd, 0, SEEK_SET)
-    
-    if fontData[0..<4] == Data([0x77, 0x4f, 0x46, 0x32]) {
-        // if this is a woff2 (and not a ttc)
-        // patch our font with the padding
-        // https://www.w3.org/TR/WOFF2/#woff20Header
-        // length
+
+    if fontData.count >= 0x30 &&
+       fontData[0..<4] == Data([0x77, 0x4f, 0x46, 0x32]) {
+        // WOFF2 length/private-data fields are patched to cover the original
+        // target file size. Terminus zero-fills the tail, making this valid
+        // private data without needing the old CVE's page-offset trick.
+        var replacement = fontData
         withUnsafeBytes(of: UInt32(originalFontSize).bigEndian) {
-            fontData.replaceSubrange(0x8..<0x8 + 4, with: $0)
+            replacement.replaceSubrange(0x8..<0x8 + 4, with: $0)
         }
-        // privOffset
-        withUnsafeBytes(of: UInt32(fontData.count).bigEndian) {
-            fontData.replaceSubrange(0x28..<0x28 + 4, with: $0)
+        withUnsafeBytes(of: UInt32(replacement.count).bigEndian) {
+            replacement.replaceSubrange(0x28..<0x28 + 4, with: $0)
         }
-        // privLength
-        withUnsafeBytes(of: UInt32(Int(originalFontSize) - fontData.count).bigEndian) {
-            fontData.replaceSubrange(0x2c..<0x2c + 4, with: $0)
+        withUnsafeBytes(of: UInt32(Int(originalFontSize) - replacement.count).bigEndian) {
+            replacement.replaceSubrange(0x2c..<0x2c + 4, with: $0)
         }
+        fontData = replacement
     }
-    
-    // Map the font we want to overwrite so we can mlock it
-    let fontMap = mmap(nil, fontData.count, PROT_READ, MAP_SHARED, fd, 0)
-    if fontMap == MAP_FAILED {
-        sendImportMessage(.failure("Map failed"))
-        return
-    }
-    // mlock so the file gets cached in memory
-    guard mlock(fontMap, fontData.count) == 0 else {
-        sendImportMessage(.failure("Can't mlock"))
-        return
-    }
-    
+
     updateProgress(total: true, progress: Double(fontData.count))
-    
-    // for every 16k chunk, rewrite
-    print(Date())
-    for chunkOff in stride(from: 0, to: fontData.count, by: 0x4000) {
-        print(String(format: "%lx", chunkOff))
-        if chunkOff % 0x40000 == 0 {
-            updateProgress(total: false, progress: Double(chunkOff))
-        }
-        let dataChunk = fontData[chunkOff..<min(fontData.count, chunkOff + 0x4000)]
-        var overwroteOne = false
-        for _ in 0..<2 {
-            let overwriteSucceeded = dataChunk.withUnsafeBytes { dataChunkBytes in
-                return unaligned_copy_switch_race(
-                    fd, Int64(chunkOff), dataChunkBytes.baseAddress, dataChunkBytes.count)
-            }
-            if overwriteSucceeded {
-                overwroteOne = true
-                break
-            }
-            print("try again?!")
-        }
-        guard overwroteOne else {
-            sendImportMessage(.failure("can't overwrite"))
-            return
-        }
+    let result: Int32 = fontData.withUnsafeBytes { raw in
+        guard let base = raw.baseAddress else { return -1 }
+        return wdb_terminus_overwrite_font(
+            pathToTargetFont, base, raw.count
+        )
+    }
+    if result != 0 {
+        let reason = String(cString: wdb_terminus_last_error())
+        sendImportMessage(.failure(reason.isEmpty ?
+            "Terminus font overwrite failed (\(result))." : reason))
+        return
     }
     updateProgress(total: false, progress: Double(fontData.count))
     sendImportMessage(.success)
-    print(Date())
+    print("WDBTerminus: wrote \(pathToTargetFont)")
 }
 
 func sendImportMessage(_ message: ProgressManager.ImportStatus) {
@@ -149,7 +126,10 @@ func dumpCurrentFont() {
         0
     ].path
     let pathToTargetFont = documentDirectory + "/SFUI_dump.ttf"
-    let pathToRealTargetFont = "/System/Library/Fonts/CoreUI/SFUI.ttf"
+    let modernTarget = "/System/Library/Fonts/Core/SFUI.ttf"
+    let legacyTarget = "/System/Library/Fonts/CoreUI/SFUI.ttf"
+    let pathToRealTargetFont = FileManager.default.fileExists(atPath: modernTarget)
+        ? modernTarget : legacyTarget
     let origData = try! Data(contentsOf: URL(fileURLWithPath: pathToRealTargetFont))
     try! origData.write(to: URL(fileURLWithPath: pathToTargetFont))
 }

@@ -1,0 +1,88 @@
+name: Build WDBFontOverwrite iOS 27 Terminus IPA
+
+on:
+  push:
+    branches:
+      - ios27-terminus
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Select Xcode 26 or newer
+        run: |
+          set -euo pipefail
+          if ! xcodebuild -version | grep -q 'Xcode 2[6-9]'; then
+            for candidate in /Applications/Xcode_26.6.app /Applications/Xcode_26.5.app \
+                             /Applications/Xcode_26.4.1.app /Applications/Xcode_26.3.app; do
+              if [ -d "$candidate" ]; then
+                sudo xcode-select -s "$candidate"
+                break
+              fi
+            done
+          fi
+          xcode-select -p
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          ls -ld WDBFontOverwrite27.xcodeproj
+
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project WDBFontOverwrite27.xcodeproj \
+            -scheme WDBFontOverwrite \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/wdb-derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP="$RUNNER_TEMP/wdb-derived/Build/Products/Release-iphoneos/WDBFontOverwrite.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/WDBFontOverwrite-iOS27-terminus-unsigned.ipa" Payload
+
+      - name: Verify IPA contents and Terminus resources
+        run: |
+          set -euo pipefail
+          IPA="$GITHUB_WORKSPACE/WDBFontOverwrite-iOS27-terminus-unsigned.ipa"
+          unzip -l "$IPA" | sed -n '1,80p'
+          unzip -l "$IPA" | grep -q 'Payload/WDBFontOverwrite.app/read_h13_template.hwx'
+          unzip -l "$IPA" | grep -q 'Payload/WDBFontOverwrite.app/kernelcache.iPhone13,2-24A446'
+          unzip -l "$IPA" | grep -q 'Payload/WDBFontOverwrite.app/RepackedFonts/DejaVuSansCondensed.woff2'
+          unzip -l "$IPA" | grep -q 'Payload/WDBFontOverwrite.app/PreviewFonts/DejaVuSansCondensed.ttf'
+          shasum -a 256 "$IPA" | tee "$GITHUB_WORKSPACE/WDBFontOverwrite-iOS27-terminus-unsigned.ipa.sha256"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WDBFontOverwrite-iOS27-terminus-unsigned-ipa
+          path: |
+            WDBFontOverwrite-iOS27-terminus-unsigned.ipa
+            WDBFontOverwrite-iOS27-terminus-unsigned.ipa.sha256
+          if-no-files-found: error

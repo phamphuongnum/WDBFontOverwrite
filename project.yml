@@ -1,0 +1,116 @@
+name: WDBFontOverwrite27
+
+options:
+  bundleIdPrefix: com.ginsudev
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_BITCODE: NO
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    SWIFT_VERSION: "5.0"
+
+targets:
+  WDBFontOverwrite:
+    type: application
+    platform: iOS
+    sources:
+      - path: WDBFontOverwrite
+        excludes:
+          - Info.plist
+          - Terminus/**
+          - RepackedFonts/**
+          - PreviewFonts/**
+          - Assets.xcassets/**
+          - Preview Content/**
+      - path: WDBFontOverwrite/RepackedFonts
+        type: folder
+        buildPhase: resources
+      - path: WDBFontOverwrite/PreviewFonts
+        type: folder
+        buildPhase: resources
+      - path: WDBFontOverwrite/Assets.xcassets
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/sources/kaslr
+        group: Terminus
+      - path: WDBFontOverwrite/Terminus/sources/krw
+        group: Terminus
+      - path: WDBFontOverwrite/Terminus/third_party/libgrabkernel2/src
+        group: Terminus/third_party
+      - path: WDBFontOverwrite/Terminus/third_party/partial/src
+        group: Terminus/third_party
+      - path: WDBFontOverwrite/Terminus/resources/read_h12_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/read_h13_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/read_s6_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/read_s9_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/read_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/write_exact6_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/write_max_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/zero_h12_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/zero_h18_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/zero_s6_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/zero_s9_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/resources/zero_template.hwx
+        group: Terminus
+        buildPhase: resources
+      - path: WDBFontOverwrite/Terminus/kernelcache.iPhone13,2-24A446
+        group: Terminus
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ginsudev.WDBFontOverwrite
+        PRODUCT_NAME: WDBFontOverwrite
+        INFOPLIST_FILE: WDBFontOverwrite/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: WDBFontOverwrite
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        SWIFT_OBJC_BRIDGING_HEADER: WDBFontOverwrite/WDBFontOverwrite-Bridging-Header.h
+        SWIFT_PRECOMPILE_BRIDGING_HEADER: NO
+        MARKETING_VERSION: "1.10.8-term1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/WDBFontOverwrite"
+          - "$(SRCROOT)/WDBFontOverwrite/Terminus/sources/krw"
+          - "$(SRCROOT)/WDBFontOverwrite/Terminus/sources/kaslr"
+          - "$(SRCROOT)/WDBFontOverwrite/Terminus/third_party/libgrabkernel2/include"
+          - "$(SRCROOT)/WDBFontOverwrite/Terminus/third_party/partial/include"
+        OTHER_LDFLAGS: "$(inherited) -lcompression -lz"
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: Compression.framework
