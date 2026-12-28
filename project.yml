@@ -25,7 +25,6 @@ targets:
       - path: WDBFontOverwrite
         excludes:
           - Info.plist
-          - Terminus/**
           - RepackedFonts/**
           - PreviewFonts/**
           - Assets.xcassets/**
@@ -38,51 +37,51 @@ targets:
         buildPhase: resources
       - path: WDBFontOverwrite/Assets.xcassets
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/sources/kaslr
+      - path: Terminus/sources/kaslr
         group: Terminus
-      - path: WDBFontOverwrite/Terminus/sources/krw
+      - path: Terminus/sources/krw
         group: Terminus
-      - path: WDBFontOverwrite/Terminus/third_party/libgrabkernel2/src
+      - path: Terminus/third_party/libgrabkernel2/src
         group: Terminus/third_party
-      - path: WDBFontOverwrite/Terminus/third_party/partial/src
+      - path: Terminus/third_party/partial/src
         group: Terminus/third_party
-      - path: WDBFontOverwrite/Terminus/resources/read_h12_template.hwx
+      - path: Terminus/resources/read_h12_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/read_h13_template.hwx
+      - path: Terminus/resources/read_h13_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/read_s6_template.hwx
+      - path: Terminus/resources/read_s6_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/read_s9_template.hwx
+      - path: Terminus/resources/read_s9_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/read_template.hwx
+      - path: Terminus/resources/read_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/write_exact6_template.hwx
+      - path: Terminus/resources/write_exact6_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/write_max_template.hwx
+      - path: Terminus/resources/write_max_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/zero_h12_template.hwx
+      - path: Terminus/resources/zero_h12_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/zero_h18_template.hwx
+      - path: Terminus/resources/zero_h18_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/zero_s6_template.hwx
+      - path: Terminus/resources/zero_s6_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/zero_s9_template.hwx
+      - path: Terminus/resources/zero_s9_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/resources/zero_template.hwx
+      - path: Terminus/resources/zero_template.hwx
         group: Terminus
         buildPhase: resources
-      - path: WDBFontOverwrite/Terminus/kernelcache.iPhone13,2-24A446
+      - path: Terminus/kernelcache.iPhone13,2-24A446
         group: Terminus
         buildPhase: resources
     settings:
@@ -105,12 +104,22 @@ targets:
         SUPPORTS_MACCATALYST: NO
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/WDBFontOverwrite"
-          - "$(SRCROOT)/WDBFontOverwrite/Terminus/sources/krw"
-          - "$(SRCROOT)/WDBFontOverwrite/Terminus/sources/kaslr"
-          - "$(SRCROOT)/WDBFontOverwrite/Terminus/third_party/libgrabkernel2/include"
-          - "$(SRCROOT)/WDBFontOverwrite/Terminus/third_party/partial/include"
+          - "$(SRCROOT)/Terminus/sources/krw"
+          - "$(SRCROOT)/Terminus/sources/kaslr"
+          - "$(SRCROOT)/Terminus/third_party/libgrabkernel2/include"
+          - "$(SRCROOT)/Terminus/third_party/partial/include"
         OTHER_LDFLAGS: "$(inherited) -lcompression -lz"
     dependencies:
       - sdk: UIKit.framework
       - sdk: Foundation.framework
       - sdk: Compression.framework
+
+schemes:
+  WDBFontOverwrite:
+    build:
+      targets:
+        WDBFontOverwrite: all
+    run:
+      config: Debug
+    archive:
+      config: Release
